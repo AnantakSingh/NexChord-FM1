@@ -12,7 +12,7 @@ const CONTROL = ["OCT−", "OCT+", "FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HO
 const ENC = ["SELECT", "ALGORITHM", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4", "PRESETS", "MASTER"];
 
 let list = [], fw = null, mine = [];
-let wasm, ctx, node, gain, dev;
+let wasm, ctx, node, engine, gain, dev;
 let seq = 0, session = null, booting = false, powered = false;
 const down = new Uint8Array(41), latched = new Uint8Array(41), clicks = new Int32Array(8);
 let pot = Number(kept("pot") ?? 800), leds = null, last = null;
@@ -26,7 +26,7 @@ function say(text, ms = 4500) {
 }
 
 // ------------------------------------------------------------ the controls
-const send = (m) => node?.port.postMessage(m);
+const send = (m) => engine?.postMessage(m);
 function key(id, on, latch) {
   if (on && latched[id]) { latched[id] = 0; down[id] = 0; send({ type: "key", id, down: false }); return; }
   if (!on && latch) { latched[id] = 1; return; }      // right click or Shift: held until it is pressed again
@@ -78,20 +78,32 @@ addEventListener("keyup", (e) => { const id = typed.get(e.code); if (id !== unde
 addEventListener("blur", () => { for (const id of typed.values()) key(id, false); typed.clear(); });
 
 // ------------------------------------------------------------ the machine
+// a worker that has said it is there
+const worker = (url) => new Promise((ok, no) => {
+  const w = new Worker(url), timer = setTimeout(() => no(new Error("the emulator's worker did not start")), 8000);
+  w.onerror = (e) => { clearTimeout(timer); w.terminate(); no(new Error(e.message || "the emulator's worker did not load")); };
+  w.onmessage = () => { clearTimeout(timer); ok(w); };
+});
 async function powerOn() {
   if (powered) return;
   powered = true;
   $("on").hidden = true;
   try {
-    ctx = new AudioContext({ sampleRate: 44100, latencyHint: kept("latency") || "interactive" });
+    ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
     ctx.resume();
-    try { await ctx.audioWorklet.addModule("worklet.js"); } catch {
-      // where a worklet may not come from this address: the same file, as a blob
-      const code = await (await fetch("worklet.js")).text();
-      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
-    }
-    node = new AudioWorkletNode(ctx, "fm1", { numberOfInputs: 0, outputChannelCount: [2] });
-    node.port.onmessage = (e) => heard(e.data);
+    // where a worklet or a worker may not come from this address: the same file, as a blob
+    const text = async (f) => (await fetch(f)).text(), blob = (code) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+    try { await ctx.audioWorklet.addModule("feeder.js"); } catch { await ctx.audioWorklet.addModule(blob(await text("feeder.js"))); }
+    node = new AudioWorkletNode(ctx, "feeder", { numberOfInputs: 0, outputChannelCount: [2] });
+    const pipe = new MessageChannel();
+    node.port.postMessage({ port: pipe.port1 }, [pipe.port1]);
+    engine = await worker("engine-worker.js").catch(async () => {
+      const w = await text("engine-worker.js"), at = w.indexOf("if (!self.joined)");
+      return worker(blob(w.slice(0, at) + await text("worklet.js") + "\nself.joined = true;\n" + w.slice(at)));
+    });
+    engine.onmessage = (e) => heard(e.data);
+    engine.onerror = (e) => heard({ type: "error", seq: session?.seq, message: e.message || "the emulator's worker did not load" });
+    engine.postMessage({ type: "sound", port: pipe.port2, buffer: kept("latency") === "playback" ? 3072 : 1024 }, [pipe.port2]);
     gain = new GainNode(ctx, { gain: Number(kept("vol") ?? 0.8) });
     node.connect(gain).connect(ctx.destination);
     await boot();
@@ -174,6 +186,7 @@ const gap = (why) => /UnknownInstruction|Unimplemented/i.test(why || "");
 const whyText = (name, why) => gap(why) ? `${name} uses a processor instruction this emulator doesn't know yet, so it can't run here. That says nothing about how it runs on a real FM-1.`
   : `${name} crashed: ${why || "the processor stopped"}`;
 function heard(m) {
+  if (m.type === "buffer") { buffer = m; return; }
   if (m.type === "error") {
     if (bootDone) bootDone.no(new Error(m.message.replace(/^boot: (Error: )?/, "")));
     else say(`The emulator stopped: ${m.message}`, 0);
@@ -202,12 +215,12 @@ function heard(m) {
   }
 }
 // how well this device keeps up: said once when it does not
-let slow = 0, load = 0;
+let slow = 0, load = 0, buffer = null;
 function pace(m) {
   if (!m.quanta || !m.playing) return;
   load = load * 0.9 + 0.1 * m.busy / (m.quanta * m.frames / 44.1);
   slow = load > 0.95 ? slow + 1 : 0;
-  if (slow === 90) say(session.mhz > 80 ? "This device can't quite keep up. Under Chip, choose a lower processor speed or the long sound buffer." : "This device can't quite keep up, so the sound may break up.", 9000);
+  if (slow === 90) say(session.mhz > 80 ? "This device can't quite keep up. Under Chip, choose a lower processor speed." : "This device can't quite keep up, so the sound may break up.", 9000);
 }
 
 // ------------------------------------------------------------ choosing a firmware
@@ -295,7 +308,8 @@ function panel(name) {
 function figures(m) {
   const mhz = session.mhz, rows = [["Core 0 is at", "0x" + m.pc[0].toString(16)], ["Core 1", m.pc[1] ? "0x" + m.pc[1].toString(16) : "not used"],
     ["Clock", `${mhz} MHz`], ["Run so far", `${(m.ms / 1000).toFixed(1)} s, ${m.minsns.toLocaleString()} million steps`],
-    ["Lit keys and buttons", String([...m.leds].filter((v) => v > 0.02).length)], ["Load on this device", `${Math.round(load * 100)}%`]];
+    ["Lit keys and buttons", String([...m.leds].filter((v) => v > 0.02).length)], ["Load on this device", `${Math.round(load * 100)}%`], ["Sound buffer", buffer ? `${Math.round(buffer.want / 44.1)} ms` : ""], ["Fast mode", m.jit?.regions ? "on" : "off"]];
+  send({ type: "buffer?" });
   if ($("figs").children.length !== rows.length) $("figs").replaceChildren(...rows.map(([k]) => { const d = el("div", null, "fig"); d.append(el("span", k), el("b")); return d; }));
   rows.forEach(([, v], i) => { $("figs").children[i].lastChild.textContent = v; });
 }
@@ -435,8 +449,9 @@ $("latency").onchange = async (e) => {
   kept("latency", e.target.value);
   if (!powered) return;
   if (session) await snapshot(true);
+  engine.terminate();
   await ctx.close();
-  session = null; node = null; powered = false;
+  session = null; node = engine = null; powered = false;
   powerOn();
 };
 $("vol").value = kept("vol") ?? 0.8;
@@ -489,4 +504,4 @@ try {
   $("on").hidden = true;
   say(/WebGL/i.test(e.message) ? "This browser can't draw 3D (WebGL is off), so the FM-1 can't be shown." : e.message, 0);
 }
-self.bench = { state: () => ({ ctx, gain, session, last, fw, powered, load, down }), dev };      // for tests
+self.bench = { state: () => ({ buffer, ctx, gain, session, last, fw, powered, load, down }), dev };      // for tests

@@ -6,7 +6,8 @@
 #include "ui_draw.c"
 
 /* ---------------------------------------------------------------- state --- */
-#define SET_MAGIC 0x3153584Eu                                  /* "NXS1" */
+#define SET_MAGIC 0x3253584Eu                                  /* "NXS2" */
+#define SET_1_0 0x3153584Eu
 typedef struct {
     uint32_t magic;
     uint8_t style, wild, human, fills, midi, touch, right, metro;    /* right: 0 chord strings, 1 the scale */
@@ -157,7 +158,7 @@ static void load_slot(uint32_t i)
 {
     static song_t t;
     if (!slot_used[i]) { popup("Empty slot", "Hold SAVE, press a key"); return; }
-    if (plat_store_load(OBJ_SONG + i, &t, sizeof t) != (int)sizeof t || !song_ok(&t)) { popup("Can't read it", ""); return; }
+    if (plat_store_load(OBJ_SONG + i, &t, sizeof t) != (int)sizeof t || (song_from_1_0(&t), !song_ok(&t))) { popup("Can't read it", ""); return; }
     remember(); S = t; S.name[23] = 0; give_song(1); popup(S.name, "Loaded");
 }
 static void settings_save(void) { plat_store_save(OBJ_SETTINGS, &set, sizeof set); }
@@ -437,7 +438,9 @@ void app_init(void)
     uint32_t i;
     for (i = 0; i < 16u; i++) key_white[WK[i]] = (uint8_t)i;
     for (i = 0; i < 11u; i++) key_white[BK[i]] = (uint8_t)(16u + i);
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.style >= NSTYLE || set.wild > 100 || set.human > 100 || set.oct < -2 || set.oct > 2) {
+    i = (uint32_t)plat_store_load(OBJ_SETTINGS, &set, sizeof set);
+    if (i == sizeof set && set.magic == SET_1_0 && set.style < sizeof STYLE_1_0) { set.magic = SET_MAGIC; set.style = STYLE_1_0[set.style]; }
+    if (i != sizeof set || set.magic != SET_MAGIC || set.style >= NSTYLE || set.wild > 100 || set.human > 100 || set.oct < -2 || set.oct > 2) {
         for (i = 0; i < sizeof set; i++) ((uint8_t *)&set)[i] = 0;
         set.magic = SET_MAGIC; set.wild = 30; set.human = 15; set.fills = 1; set.midi = 1; set.touch = 1;
     }
@@ -445,9 +448,9 @@ void app_init(void)
     eng_init(); dial_init();
     for (i = 0; i < 16u; i++) {
         struct { uint32_t magic; char name[24]; uint8_t style; } h;
-        if (plat_store_head(OBJ_SONG + i, &h, sizeof h) == (int)sizeof h && h.magic == SONG_MAGIC && plat_store_size(OBJ_SONG + i) == (int)sizeof S) { h.name[23] = 0; slot_used[i] = 1; slot_style[i] = h.style % NSTYLE; put(slot_name[i], h.name); }
+        if (plat_store_head(OBJ_SONG + i, &h, sizeof h) == (int)sizeof h && (h.magic == SONG_MAGIC || h.magic == SONG_1_0) && plat_store_size(OBJ_SONG + i) == (int)sizeof S) { h.name[23] = 0; slot_used[i] = 1; slot_style[i] = h.magic == SONG_1_0 ? STYLE_1_0[h.style % sizeof STYLE_1_0] : h.style % NSTYLE; put(slot_name[i], h.name); }
     }
-    if (plat_store_load(OBJ_NOW, &S, sizeof S) != (int)sizeof S || !song_ok(&S)) { rs = 0x5EED1234u; roll(&S, 0, R_ALL, 0.2f); set.style = 0; }
+    if (plat_store_load(OBJ_NOW, &S, sizeof S) != (int)sizeof S || (song_from_1_0(&S), !song_ok(&S))) { rs = 0x5EED1234u; roll(&S, 0, R_ALL, 0.2f); set.style = 0; }
     S.name[23] = 0; mine = S.s[0].nch ? S.s[0].ch[0] : diatonic(S.key, S.scale, 0, 3);
     give_song(0); dirty = 0;
 }

@@ -4,7 +4,8 @@
 #include "data.h"
 #include "fastmath.h"
 
-#define SONG_MAGIC 0x31584E46u                                 /* "FNX1" */
+#define SONG_MAGIC 0x32584E46u                                 /* "FNX2" */
+#define SONG_1_0 0x31584E46u                                   /* "FNX1": the same, with 1.0's longer lists of kits and styles */
 
 static uint32_t rs = 0x9E3779B9u;
 static uint32_t rnd32(void) { rs ^= rs << 13; rs ^= rs >> 17; rs ^= rs << 5; return rs; }
@@ -273,26 +274,35 @@ static void beat_variants(song_t *o)                           /* a lifted choru
     if (dp(0.6f)) { bset(br, 6, 4, 2); bset(br, 6, 12, 2); }
     for (s = 0; s < 16u; s++) { bset(in, 3, s, bget(g, 3, s) ? 1u : 0u); bset(in, 7, s, bget(g, 7, s)); }
 }
-static void roll_beat(song_t *o, const style_t *st, float wild)
+static void roll_beat1(song_t *o, const style_t *st, float wild)
 {
     uint32_t own = pick(&st->beats), r, s, n;
     uint8_t (*g)[8] = o->s[0].beat;
     if (own == 255u) { bzero_(g); o->kit = (uint8_t)pick(&st->kits); o->swing = 0; beat_variants(o); return; }
     bcopy_(g, BEAT[own].b);
-    if (dp(0.35f + wild * 0.4f)) {                             /* hats and percussion from another beat that moves at this speed */
+    if (dp(wild * 0.6f)) {                             /* hats and percussion from another beat that moves at this speed */
         for (n = 0; n < 40u; n++) {
             uint32_t x = di(NBEAT);
-            if (x == own || !near_bpm(BEAT[x].bpm, o->bpm) || (wild < 0.5f && BEAT[x].g != BEAT[own].g)) continue;
+            if (x == own || !near_bpm(BEAT[x].bpm, o->bpm) || BEAT[x].g != BEAT[own].g) continue;
             for (s = 0; s < 8u; s++) { g[3][s] = BEAT[x].b[3][s]; g[4][s] = BEAT[x].b[4][s]; g[6][s] = BEAT[x].b[6][s]; g[7][s] = BEAT[x].b[7][s]; }
             break;
         }
     }
     if (dp(0.45f)) { static const uint8_t R[3] = {1, 6, 7}; r = R[di(3)]; for (n = 1u + di(3); n--;) { s = di(16); if ((s & 3u) && !bget(g, r, s)) bset(g, r, s, 1); } }
-    if (dp(0.3f + wild * 0.3f) && brow(g, 3)) { static const uint8_t S[5] = {3, 7, 11, 14, 15}; bset(g, 3, S[di(5)], 4); }
+    if (dp(wild * 0.4f) && brow(g, 3)) { static const uint8_t S[5] = {3, 7, 11, 14, 15}; bset(g, 3, S[di(5)], 4); }
     if (dp(0.3f)) { static const uint8_t S[4] = {7, 10, 11, 14}; s = S[di(4)]; if (!bget(g, 0, s)) bset(g, 0, s, 2); }
     o->kit = (uint8_t)(dp(0.75f) ? BEAT[own].kit : dp(1.0f - wild * 0.5f) ? pick(&st->kits) : di(NKIT));
     o->swing = BEAT[own].sw ? BEAT[own].sw : dp(0.2f) ? pct(df(10.0f, 30.0f)) : 0;
     beat_variants(o);
+}
+
+/* another beat than the one there was, if the style has one */
+static void roll_beat(song_t *o, const style_t *st, float wild)
+{
+    uint8_t was[8][8];
+    uint32_t t, r, k, d = 0;
+    bcopy_(was, o->s[0].beat);
+    for (t = 0; t < 12u && !d; t++) { roll_beat1(o, st, wild); for (r = 0; r < 8u; r++) for (k = 0; k < 8u; k++) d |= (uint32_t)(was[r][k] ^ o->s[0].beat[r][k]); }
 }
 
 /* ---- Sounds, groove, space ---- */
@@ -403,7 +413,7 @@ static uint32_t twist(song_t *o)
 }
 
 /* ---- From the song to what the engine plays ---- */
-static uint8_t uni_cap = 5;
+static uint8_t uni_cap = 3;
 static float xm(uint32_t v) { return ((float)v - 50.0f) * 0.02f; }
 static void patch_make(patch_t *q, uint32_t snd, const uint8_t *m, uint32_t motion, uint32_t space)
 {
@@ -427,7 +437,7 @@ static void patch_make(patch_t *q, uint32_t snd, const uint8_t *m, uint32_t moti
     else { x = 1.0f + mo; if (x < 0.0f) x = 0.0f; t.lf = p->lf * x; t.lp = p->lp * x; t.la = p->la * x; }
     x = fm_exp2f(sp * 2.2f); t.rv = fm_clampf(p->rv * x + (sp > 0.0f ? sp * 0.2f : 0.0f), 0.0f, 1.2f); t.dl = fm_clampf(p->dl * x, 0.0f, 1.0f);
     t.drv = fm_clampf(p->drv + gr * (gr > 0.0f ? 1.2f : p->drv), 0.0f, 1.5f); if (t.drv > 0.05f && t.cut >= 17000.0f) t.cut = 16000.0f;
-    *q = t;
+    eng_cook(&t); *q = t;
 }
 static void bank_sounds(bank_t *b, const song_t *o)
 {
@@ -469,6 +479,11 @@ static void bank_section(bank_t *b, const song_t *o, uint32_t k)
     e->nhook = 0; for (i = 0; i < s->nhook; i++) e->hook[i] = s->hook[i]; e->nhook = s->nhook;
 }
 static void bank_all(bank_t *b, const song_t *o) { uint32_t k; bank_sounds(b, o); bank_mix(b, o); for (k = 0; k < NSEC; k++) bank_section(b, o, k); }
+static void song_from_1_0(song_t *o)
+{
+    if (o->magic != SONG_1_0 || o->kit >= sizeof KIT_1_0 || o->style >= sizeof STYLE_1_0) return;
+    o->kit = KIT_1_0[o->kit]; o->style = STYLE_1_0[o->style]; o->mash = 255; o->magic = SONG_MAGIC;
+}
 static int song_ok(const song_t *o)                            /* a saved song that could not harm: every index in range */
 {
     uint32_t i, k;

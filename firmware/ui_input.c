@@ -179,7 +179,18 @@ static void input(void)
     for (k = 0; k < NE; k++) if ((d = plat_enc((int)k)) != 0) { rs += (uint32_t)d + k * 77u; if (!rs) rs = 1; turn(k, d); }
     flush_changes();
 }
-void app_input_only(void) { input(); }
+/* Between frames: read the panel, then rest until the clock moves on. Reading it faster than this feels no quicker, and
+ * a chip (or an emulator) that rests has its time free for the sound. */
+void app_input_only(void)
+{
+#ifndef PLAT_HOST                                              /* (the simulator's clock stands still inside a call) */
+    uint32_t t = plat_ms();
+#endif
+    input();
+#ifndef PLAT_HOST
+    while (plat_ms() - t < 2u) { }
+#endif
+}
 
 /* ---- Lights: bright is on or sounding, dim is there to be pressed ---- */
 static void lights(uint32_t now)

@@ -18,6 +18,8 @@ export async function device3d(canvas, on) {
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;    // drawn again only when a part has moved, not each time the screen changes
+  renderer.shadowMap.needsUpdate = true;
   const file = await (await fetch("fm1-model.json")).json();         // fm1.glb, as base64
   const root = (await new GLTFLoader().parseAsync(Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0)).buffer, "")).scene;
   const scene = new THREE.Scene();
@@ -248,10 +250,12 @@ export async function device3d(canvas, on) {
   canvas.addEventListener("dblclick", (e) => { if (hit(e.clientX, e.clientY) < 0) glide(HOME); });
 
   // ---- drawing
+  // How sharp and how often: eased when this device can't keep up, so the picture never costs the sound its time
+  let sharp = 2, gap = 16, at = 0, drawn = 0, judged = 0;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(sharp, devicePixelRatio || 1));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -277,18 +281,23 @@ export async function device3d(canvas, on) {
         if (id === 8) continue;
         if (id <= 7) {
           const a = id === 7 ? (-135 + 270 * pot / 1023) * Math.PI / 180 : clicks[id] * 18 * Math.PI / 180;
-          if (changed(id, a)) { p.node.rotation.z = p.rot - a; dirty = true; }
+          if (changed(id, a)) { p.node.rotation.z = p.rot - a; dirty = renderer.shadowMap.needsUpdate = true; }
           continue;
         }
         const m = id - 100, led = clamp((leds?.[m] || 0), 0, 1);
         if (!changed(id, (down[m] ? 2 : 0) + led)) continue;
+        if (changed("at" + id, !!down[m])) renderer.shadowMap.needsUpdate = true;
         p.node.position.z = p.rest - (down[m] ? (p.led ? 0.0007 : 0.001) : 0);
         const glow = Math.sqrt(led);
         if (p.led) { p.led.color.copy(p.ledOff).lerp(AMBER, glow); p.led.emissiveIntensity = glow * 2.2; }
         else p.mat.emissiveIntensity = glow * 1.1;
         dirty = true;
       }
-      if (dirty) { renderer.render(scene, camera); dirty = false; }
+      const t = performance.now(), d = t - at;
+      at = t;
+      if (d < 250) gap += (d - gap) * 0.05;   // (a longer gap: the page was away)
+      if (gap > 24 && t - judged > 1500 && t > 3000 && sharp > 0.75) { judged = t; gap = 16; sharp = sharp > 1.5 ? 1.5 : sharp > 1 ? 1 : 0.75; resize(); }
+      if (dirty && t - drawn > (sharp < 1.5 ? 30 : 12)) { drawn = t; renderer.render(scene, camera); dirty = false; }
     },
     // where a control is on the page (its middle, and its size in pixels)
     where(id) {

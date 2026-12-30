@@ -4,7 +4,7 @@ The [NexChord](../README.md) chord synth as firmware for the M-VAVE FM-1, and a 
 
 | | |
 | --- | --- |
-| `dist/NexChord-FM1-1.0.fwsc` | the firmware |
+| `dist/NexChord-FM1-1.1.fwsc` | the firmware |
 | `dist/NexChord-FM1-installer.html` | the installer: one page, open it in Chrome or Edge on a computer |
 | `firmware/` | the source, in C, on [fm1-base](https://github.com/tidelands/fm1-base) |
 | `bench/` | the 3D test bench, on [fm1-emu](https://github.com/joakimeriksson/fm1-emu) |
@@ -22,9 +22,9 @@ White keys are numbered from the left, 1 to 16.
 | White 8 to 16 | Strings tuned to the chord that is sounding |
 | Black keys above those | Kick, snare, hat, open hat, clap, tom |
 | **SEL** | A whole new song, playing. Held, with a white key: 1 sounds, 2 chords, 3 groove, 4 beat, 5 melody, 6 space, 7 a small twist, 8 an empty song. Held with OCT − / OCT +: undo, redo |
-| SELECT | The style SEL rolls (30 of them); on list pages it moves the cursor |
+| SELECT | The style SEL rolls (12 of them); on list pages it moves the cursor |
 | ALGORITHM | Voicing: the chord moves up or down through its inversions |
-| PRESETS | The sound of the part chosen with EDIT (118 sounds, 15 kits) |
+| PRESETS | The sound of the part chosen with EDIT (118 sounds, 6 kits) |
 | Four knobs | The four dials at the bottom of the screen |
 | OCT − / OCT + | Octave |
 | HOME | Filter, motion, space, pump |
@@ -40,9 +40,13 @@ White keys are numbered from the left, 1 to 16.
 
 What you are working on is kept by itself about three seconds after the band stops. MIDI out over USB: chords on channel 1, bass 2, lead 3, drums 10. Notes in play the lead.
 
+## 1.1
+
+A lighter build, and more of a chord machine. The voices take less than half the processor time they did; on the emulator's strict timing at 240 MHz, no style drops a block with six keys held. All 118 sounds, the chords, voicings, progressions and playing patterns stay. Gone: 58 of the 70 beats, 9 of the 15 drum kits and 18 of the 30 styles, mostly club and trap ones. Songs saved by 1.0 still open; their beats are kept, with the nearest kit.
+
 ## Installing on a real FM-1
 
-**1.0 has only run in the emulator and in simulators, not yet on a real FM-1.** Try it in the test bench first. No firmware install is free of risk.
+**It has only run in the emulator and in simulators, not yet on a real FM-1.** Try it in the test bench first. No firmware install is free of risk.
 
 1. **Back up.** NexChord keeps its songs in the same flash memory other firmwares use, so it can overwrite theirs. From Clipper, connect to its [editor](https://isod89.github.io/clipper-fm1/webapp/editor/) and save a backup file to your computer.
 2. Connect the FM-1 by USB, open `dist/NexChord-FM1-installer.html` in Chrome or Edge, allow MIDI and press Install. Don't unplug it while it writes. The installer is fm1-base's own: it checks the file, and the FM-1 checks it again.
@@ -55,7 +59,7 @@ What you are working on is kept by itself about three seconds after the band sto
 ## Building
 
 ```
-FM1_BASE=<fm1-base> JIELI_TOOLCHAIN=<toolchain> AC79_SDK=<sdk> firmware/make_release.sh 1.0
+FM1_BASE=<fm1-base> JIELI_TOOLCHAIN=<toolchain> AC79_SDK=<sdk> firmware/make_release.sh 1.1
 ```
 
 `firmware/gen/gen_data.mjs` makes the sounds, styles, phrases and progressions from the phone app's own files, and `gen/gen_font.py` the typeface. `firmware/tests/basic.txt` drives every control in fm1-base's host simulator.

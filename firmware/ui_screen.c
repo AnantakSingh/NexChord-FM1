@@ -213,7 +213,7 @@ static void scene(uint32_t now)
     case PG_GLO: page_title("Key and tempo", SCALE[S.scale].n); keys_glo(); break;
     case PG_GLO2: {
         char t[40] = "CPU "; num(t, (int32_t)plat_cpu_pct()); cat(t, "%   voices "); num(t, est.voices); cat(t, "   dropouts "); num(t, (int32_t)plat_xruns());
-        page_title("Settings", "NexChord FM1 1.0"); tx(12, 60, &F13, "MIDI out: chords 1, bass 2, lead 3,", SAND); tx(12, 76, &F13, "drums 10. Notes in play the lead.", SAND); tx(12, 98, &F13, "Touch: how hard you play counts.", SAND); tx(12, 122, &F13, t, CREAM); break; }
+        page_title("Settings", "NexChord FM1 1.1"); tx(12, 60, &F13, "MIDI out: chords 1, bass 2, lead 3,", SAND); tx(12, 76, &F13, "drums 10. Notes in play the lead.", SAND); tx(12, 98, &F13, "Touch: how hard you play counts.", SAND); tx(12, 122, &F13, t, CREAM); break; }
     case PG_ARP: page_title("Hands", MODEN[S.mode]); grid_phrase(); break;
     case PG_ARP2: page_title("Hands, more", MODEN[S.mode]); grid_phrase(); break;
     case PG_BEAT: page_title("Beat", SECN[S.sec]); grid_beat(); break;
@@ -283,16 +283,19 @@ void app_frame(void)
     if (est.playing && !song_mode && est.next == 255 && S.sec != est.si && now - sec_at > 150u) S.sec = est.si;
     sig = est.playing | (uint32_t)est.si << 2 | (uint32_t)est.ci << 5 | (uint32_t)est.next << 13 | (uint32_t)est.count << 21 | (uint32_t)est.held << 25 | (uint32_t)recording << 29;
     if (sig != last_sig) { last_sig = sig; re_top = re_strip = re_scene = 1; }
-    if (est.step != last_step) { last_step = est.step; if (est.playing) re_strip = 1; if (page == PG_BEAT || page == PG_ARP || page == PG_HOOK || page == PG_ARP2) re_scene = 1; }
+    if (est.step != last_step) { last_step = est.step; if (est.playing && !(est.step & 1u)) re_strip = 1; if (page == PG_BEAT || page == PG_ARP || page == PG_HOOK || page == PG_ARP2) re_scene = 1; }
     if ((now < pop.until) != (pop_was != 0u)) { pop_was = now < pop.until; re_scene = 1; }
     for (i = 0; i < 4u; i++) if (knob_at[i] && now - knob_at[i] < 900u) hot |= 1u << i;
     if (hot != hot_was) { hot_was = hot; re_cards = 1; }
     mv = menu >= 0 ? 1u + (menu_used || now - menu_at > 220u) : 0u; if (mv != menu_was) { menu_was = mv; re_scene = re_cards = 1; }
     if (changed || (dirty & 1u && now - dirty_at < 40u)) re_scene = re_cards = 1;
-    if ((page == PG_HOME || page == PG_LFO) && est.playing && now - last_scene > 32u) re_scene = 1;   /* the sun beats with the kick */
-    if ((page == PG_LFO && now - last_scene > 48u) || (page == PG_GLO2 && now - last_scene > 400u)) re_scene = 1;
+    if (page == PG_HOME && est.playing) {                      /* the sun beats with the kick: drawn when it has changed size */
+        static uint32_t look_was; uint32_t look = (uint32_t)(est.pump * 6.0f) | (est.step >> 2 & 3u) << 4;
+        if (look != look_was && now - last_scene > 32u) { look_was = look; re_scene = 1; }
+    }
+    if ((page == PG_LFO && now - last_scene > 60u) || (page == PG_GLO2 && now - last_scene > 400u)) re_scene = 1;
     lights(now);
-    if (re_scene && now - last_scene > 24u) { re_scene = 0; last_scene = now; draw_scene(now); app_input_only(); }
+    if (re_scene && now - last_scene > 24u) { re_scene = 0; last_scene = now; draw_scene(now); input(); }
     if (re_strip) { re_strip = 0; draw_strip(); }
     if (re_cards) { re_cards = 0; draw_cards(now); }
     if (re_top) { re_top = 0; draw_top(); }

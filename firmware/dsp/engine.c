@@ -116,13 +116,14 @@ void eng_overload(void)
     if (calm > 4u && n > 6u) vmax = (uint8_t)(n - 2u);         /* (the last cut needs a few blocks to be felt) */
     if (calm > 4u) calm = 0;
 }
+#define NSOFT 12u                                              /* above this, notes already let go fade out early */
 static void shed(void)
 {
     uint32_t i, n = 0;
     voice_t *best = 0;
     float score = -1.0f;
     for (i = 0; i < NV; i++) if (V[i].on && !V[i].fast) { float s = spare(&V[i]); n++; if (s > score) { score = s; best = &V[i]; } }
-    if (n > vmax && best) { if (best->held) note_off(best); voice_kill(best); }
+    if (best && (n > vmax || (n > NSOFT && !best->held))) { if (best->held) note_off(best); voice_kill(best); }
 }
 static voice_t *note(uint32_t part, uint32_t n, float vel, uint32_t src, float dur, float glide, uint32_t lay)   /* dur < 0: until released */
 {
@@ -617,7 +618,7 @@ static INL void dwr(dly_t *d, float x) { d->b[d->w] = x; if (++d->w == d->len) d
 static INL float ap(dly_t *d, uint32_t n, float x, float g) { float y = drd(d, n), v = x - g * y; dwr(d, v); return y + g * v; }
 
 static uint32_t punch;
-static float wetL[H + 1], wetR[H + 1];
+static float wetL[H + 1], wetR[H + 1], wetpk;
 static PLAT_RAM_CODE void sends(void)
 {
     uint32_t i;
@@ -663,6 +664,7 @@ static PLAT_RAM_CODE void sends(void)
         shb[shw & 2047u] = (l + r) * 0.18f; shw++;
         wetL[i + 1] = tl + l * rv; wetR[i + 1] = tr + r * rv;
     }
+    wetpk = 0.0f; for (i = 1; i <= H; i += 4u) { float a = fm_fabsf(wetL[i]) + fm_fabsf(wetR[i]); if (a > wetpk) wetpk = a; }
     for (i = 0; i < H; i++) {                                  /* back to full rate, halfway points between */
         o.d[0][2 * i] += (wetL[i] + wetL[i + 1]) * 0.5f; o.d[0][2 * i + 1] += wetL[i + 1];
         o.d[1][2 * i] += (wetR[i] + wetR[i + 1]) * 0.5f; o.d[1][2 * i + 1] += wetR[i + 1];
@@ -709,8 +711,8 @@ static PLAT_RAM_CODE void master(float *L, float *R, int32_t *out, float gain0, 
         float hold = 1.0f + cr * cr * 14.0f, q = r_fm_exp2f(13.0f - cr * 9.0f), iq = 1.0f / q;
         for (i = 0; i < NB; i++) { crs[2] += 1.0f; if (crs[2] >= hold) { crs[2] -= hold; crs[0] = r_fm_floorf(L[i] * q + 0.5f) * iq; crs[1] = r_fm_floorf(R[i] * q + 0.5f) * iq; } L[i] = crs[0]; R[i] = crs[1]; }
     }
-    dive += (punch & P_DIVE ? (1.0f - dive) * 0.0012f : -dive * 0.02f); rise += (punch & P_RISE ? (1.0f - rise) * 0.0012f : -rise * 0.02f);
-    fsm += (B->filter - fsm) * 0.05f; x = clampf(fsm - dive * 1.05f + rise * 1.05f, -1.0f, 1.0f);
+    dive += (punch & P_DIVE ? (1.0f - dive) * 0.0024f : -dive * 0.04f); rise += (punch & P_RISE ? (1.0f - rise) * 0.0024f : -rise * 0.04f);
+    fsm += (B->filter - fsm) * 0.1f; x = clampf(fsm - dive * 1.05f + rise * 1.05f, -1.0f, 1.0f);
     if (x < -0.02f) svf(fl, m, 18000.0f * r_fm_exp2f((x + 0.02f) * 7.2f), 0.45f, 0); else fl[0] = fl[1] = fl[2] = fl[3] = 0.0f;
     if (x > 0.02f) svf(fh, m, 25.0f * r_fm_exp2f((x - 0.02f) * 7.8f), 0.4f, 1); else fh[0] = fh[1] = fh[2] = fh[3] = 0.0f;
     for (i = 0; i < NB / 2; i++) {
@@ -734,10 +736,10 @@ static PLAT_RAM_CODE void master(float *L, float *R, int32_t *out, float gain0, 
         rw++;
     }
     for (i = 0; i < NB; i++) { float a = fm_fabsf(L[i]) + fm_fabsf(R[i]); if (a > e) e = a; }
-    e *= 0.5f / 0.32f; tg = e > 1.0f ? r_fm_powf(e, -0.45f) : 1.0f; comp += (tg - comp) * (tg < comp ? 0.09f : 0.006f);
+    e *= 0.5f / 0.32f; tg = e > 1.0f ? r_fm_powf(e, -0.45f) : 1.0f; comp += (tg - comp) * (tg < comp ? 0.17f : 0.012f);
     mg = 1.28f * comp;
     for (i = 0; i < NB; i++) { float a = fm_fabsf(L[i]), b = fm_fabsf(R[i]); if (b > a) a = b; if (a > pk) pk = a; }
-    pk *= mg; lt = pk > 0.92f ? 0.92f / pk : 1.0f; l0 = lim; l1 = lt < l0 ? lt : l0 + (lt - l0) * 0.012f;
+    pk *= mg; lt = pk > 0.92f ? 0.92f / pk : 1.0f; l0 = lim; l1 = lt < l0 ? lt : l0 + (lt - l0) * 0.024f;
     for (i = 0; i < NB; i++) {                                 /* the gain moves one slice ahead of the sound */
         float g = l0 + (l1 - l0) * (float)(i + 1u) * (1.0f / NB), a = la[0][i], b = la[1][i];
         la[0][i] = L[i] * mg; la[1][i] = R[i] * mg; a *= g; b *= g;
@@ -745,7 +747,7 @@ static PLAT_RAM_CODE void master(float *L, float *R, int32_t *out, float gain0, 
         gain0 += dgain;
         out[2 * i] = (int32_t)(clampf(a, -0.99f, 0.99f) * gain0); out[2 * i + 1] = (int32_t)(clampf(b, -0.99f, 0.99f) * gain0);
     }
-    lim = l1; est.level = pk > est.level ? pk : est.level * 0.97f;
+    lim = l1; est.level = pk > est.level ? pk : est.level * 0.94f;
 }
 
 /* ---- One slice ---- */
@@ -791,9 +793,11 @@ static void slice(int32_t *out, float g0, float g1)
         }
     for (i = 0; i < NB; i++) o.d[0][i] = o.d[1][i] = o.c[0][i] = o.c[1][i] = 0.0f;
     for (i = 0; i < H; i++) o.e[0][i] = o.e[1][i] = o.r[i] = 0.0f;
-    for (i = 0; i < NPART; i++) o.pg[i] += (B->vol[i] - o.pg[i]) * 0.08f;
+    for (i = 0; i < NPART; i++) o.pg[i] += (B->vol[i] - o.pg[i]) * 0.15f;
+    for (i = 0; i < 4u; i++) o.on[i] = 0;
     shed();
     for (i = 0; i < NV; i++) if (V[i].on) { if (V[i].timed && (int32_t)(now - V[i].off_at) >= 0) note_off(&V[i]); PLAT_FAR(voice_render)(&V[i], &o); nv++; }
+    for (i = 0; i < 4u; i++) if (o.on[i]) PLAT_FAR(part_out)(&o, i, &B->p[i]);
     PLAT_FAR(drums)(); PLAT_FAR(sweep)();
     if (punch & (P_ECHO | P_WASH))
         for (i = 0; i < H; i++) {
@@ -801,7 +805,15 @@ static void slice(int32_t *out, float g0, float g1)
             if (punch & P_ECHO) { o.e[0][i] += x; o.e[1][i] += y; }
             if (punch & P_WASH) o.r[i] += (x + y) * 0.6f;
         }
-    PLAT_FAR(chorus)(); PLAT_FAR(sends)();
+    {   /* effects with nothing in them, and nothing left ringing, rest */
+        static uint32_t cq0, sq0;
+        int c = 0, e = punch != 0u || rising || crashE > 0.002f;
+        for (i = 0; i < 4u; i++) if (o.on[i]) { e = 1; if (B->p[i].ch > 0.0f) c = 1; }
+        for (i = 0; i < 8u; i++) if (D[i].on) e = 1;
+        cq0 = c ? 0u : cq0 + 1u; if (cq0 <= CHN / NB + 1u) PLAT_FAR(chorus)();
+        sq0 = e || wetpk > 0.00004f ? 0u : sq0 + 1u; if (sq0 < (uint32_t)SR / NB) PLAT_FAR(sends)();   /* (the longest echo is shorter than a second) */
+        else wetL[H] = wetR[H] = 0.0f;
+    }
     pumpE *= fm_expf(-((float)NB / SR) / clampf(spb_s * 1.15f, 0.07f, 0.3f)); pt = 1.0f - B->fx[G_PUMP] * 0.95f * pumpE; dp = (pt - pg) / NB;
     for (i = 0; i < NB; i++) { pg += dp; mL[i] = o.d[0][i] * pg + kL[i]; mR[i] = o.d[1][i] * pg + kR[i]; }
     pg = pt;
@@ -809,13 +821,23 @@ static void slice(int32_t *out, float g0, float g1)
     est.voices = (uint8_t)nv; if (nv > est.maxv) est.maxv = (uint8_t)nv;
 }
 
+void eng_cook(patch_t *p)
+{
+    const float dt = (float)NB / SR;
+    if (p->uni > 3) p->uni = 3;
+    if (!p->uni) p->uni = 1;
+    p->kd = slew(p->d); p->kr = slew(p->r); p->krs = slew(p->r * 0.55f); p->kfd = slew(p->fd); p->kfr = slew(p->fr);
+    p->khp = p->hp > 0.0f ? hpc(p->hp) : 0.0f; p->kgl = p->gl > 0.0f ? 1.0f - fm_expf(-dt / (p->gl * 0.3f)) : 1.0f;
+    if (p->eng == E_FM) { p->k1 = fm_expf(-dt / (p->md1 * 0.4f)); p->k2 = fm_expf(-dt / (p->md2 * 0.4f)); p->k3 = fm_expf(-dt / (p->cd2 * 0.4f)); }
+    p->dup = fm_exp2f(p->det * (1.0f / 1200.0f)); p->ddn = 1.0f / p->dup; p->nrm = 1.0f / fm_sqrtf((float)p->uni); p->idrv = 1.0f / (1.0f + p->drv * 1.6f);
+}
 void eng_init(void)
 {
     uint32_t i;
     tables_init(); fx_init();
     for (i = 0; i < NV; i++) V[i].ks = -1;
     B->bpm = 100.0f; B->dtime = 3.0f; B->s[0].len = B->s[1].len = B->s[2].len = B->s[3].len = 64;
-    for (i = 0; i < 4; i++) { B->p[i].uni = 1; B->p[i].d = B->p[i].r = 0.3f; B->p[i].fd = B->p[i].fr = 0.3f; B->p[i].cut = 4000.0f; }
+    for (i = 0; i < 4; i++) { B->p[i].uni = 1; B->p[i].d = B->p[i].r = 0.3f; B->p[i].fd = B->p[i].fr = 0.3f; B->p[i].cut = 4000.0f; eng_cook(&B->p[i]); }
     spb_s = 0.15f;
 }
 

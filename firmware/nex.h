@@ -12,6 +12,7 @@ typedef struct {
     float lr, lp, lf, la, ld, drv, ch, dl, rv, g, gl, wid, tpan, bark, pe, pd, wow, fold, rm, rmr, mrf, mlf, click;
     float brt, damp, sus, pr, pre, prl, c1, m1, i1, md1, ms1, c2, m2, i2, md2, ms2, l2, cd2;
     uint8_t eng, uni; int8_t oct; uint8_t lsync, w1, w2, pol2, pad;
+    float kd, kr, krs, kfd, kfr, khp, kgl, k1, k2, k3, dup, ddn, nrm, idrv;      /* worked out from the above by eng_cook() */
 } patch_t;
 typedef struct { const char *n; uint8_t cat; patch_t p; } sound_t;
 typedef struct { const char *n; float k[6], s[6], cd, h[5], t[3], x[2], room; uint8_t rim, lofi; } kit_t;
@@ -91,6 +92,7 @@ extern volatile uint8_t eng_song_mode, eng_trans, eng_fills, eng_metro, eng_rec_
 extern volatile float eng_human;
 
 void eng_init(void);
+void eng_cook(patch_t *p);                                     /* after any change to a patch: its curves, worked out once */
 int eng_cmd(const ecmd_t *c);
 bank_t *eng_bank(void);                                        /* the bank now playing, or the one waiting to */
 bank_t *eng_free_bank(void);                                   /* one to write a new song into */
