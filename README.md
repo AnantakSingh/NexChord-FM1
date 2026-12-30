@@ -6,6 +6,7 @@ The [NexChord](../README.md) chord synth as firmware for the M-VAVE FM-1, and a 
 | --- | --- |
 | `dist/NexChord-FM1-1.1.fwsc` | the firmware |
 | `dist/NexChord-FM1-installer.html` | the installer: one page, open it in Chrome or Edge on a computer |
+| `HANDOFF.md` | notes for whoever works on it next: state, MIDI, pitfalls |
 | `firmware/` | the source, in C, on [fm1-base](https://github.com/tidelands/fm1-base) |
 | `bench/` | the 3D test bench, on [fm1-emu](https://github.com/joakimeriksson/fm1-emu) |
 
