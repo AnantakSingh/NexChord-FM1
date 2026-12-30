@@ -1,4 +1,4 @@
-// Puts NexChord FM1 first in firmwares.json: node nexchord.mjs ../dist/NexChord-FM1-1.1.fwsc 1.1
+// Puts NexChord FM1 first in firmwares.json: node nexchord.mjs ../dist/NexChord-FM1-1.2.fwsc 1.2
 import { readFileSync, writeFileSync } from "node:fs";
 const [pkg, version] = process.argv.slice(2), W = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26], K = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
 const labels = { 0: "Style", 1: "Voicing", 2: "Dial 1", 3: "Dial 2", 4: "Dial 3", 5: "Dial 4", 6: "Sound", 7: "Vol",

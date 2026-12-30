@@ -8,10 +8,35 @@
 #define CARD_Y 176
 #define CARD_H 64
 
+/* The battery: three bars and red when it is nearly empty; a bolt while a computer powers the FM-1. The chip cannot
+ * see a plain charger, so on one of those the bars stay. */
+static int batt = -1;                                          /* plat_battery's: 0..3 bars, 4 USB, -1 not read yet */
+static void draw_batt(int32_t x, int32_t y)
+{
+    static const uint8_t BOLT[7] = {0x04, 0x0C, 0x18, 0x3E, 0x0C, 0x18, 0x10};
+    uint16_t c = batt == 0 ? RED : batt == 1 ? LAMP : CREAM;
+    int32_t i, k;
+    box(x, y, 17, 11, batt == 0 ? RED : SAND); cv_rect(x + 1, y + 1, 15, 9, INK); cv_rect(x + 17, y + 3, 2, 5, batt == 0 ? RED : SAND);
+    if (batt == 4) { for (i = 0; i < 7; i++) for (k = 0; k < 7; k++) if (BOLT[i] >> (6 - k) & 1) cv_rect(x + 5 + k, y + 2 + i, 1, 1, KNOBC[1]); }
+    else for (i = 0; i < batt; i++) cv_rect(x + 2 + i * 5, y + 2, 3, 7, c);
+}
+static void batt_tick(uint32_t now)
+{
+    static uint32_t at; static uint8_t told;
+    int b;
+    if (now - at < 500u) return;
+    at = now; b = plat_battery();
+    if (b == batt) return;
+    batt = b; re_top = 1;
+    if (b >= 2) told = 0;                                      /* (said once; again only after it has been charged) */
+    if (b == 0 && !told) { told = 1; popup("Battery low", "Plug in USB soon"); }
+}
+
 static void draw_top(void)
 {
     char t[28];
-    int32_t x = 8;
+    const char *n = part == PART_DRUMS ? KIT[S.kit].n : S.snd[part] < NSOUND ? SOUND[S.snd[part]].n : "No layer";
+    int32_t x = 8, right = batt < 0 ? 233 : 209;
     cv_begin(240, 22, c565(mix(skin(0), (rgb_t){20, 17, 15}, 90)));
     if (est.count) { put(t, ""); num(t, est.count); tx(x, 4, &F17, t, RED); x += 20; }
     else if (est.playing) { int32_t i; for (i = 0; i < 9; i++) cv_rect(x, 6 + i / 2 + (i & 1), 1 + (i < 5 ? i * 2 : (8 - i) * 2), 1, LAMP); for (i = 0; i < 9; i++) cv_rect(x, 6 + i, i < 5 ? 2 + i * 2 : 2 + (8 - i) * 2, 1, recording ? RED : LAMP); x += 16; }
@@ -19,8 +44,10 @@ static void draw_top(void)
     if (recording) { box(x, 6, 30, 11, RED); tx(x + 5, 6, &F13, "REC", INK); x += 36; }
     put(t, ""); num(t, S.bpm); x = tx(x, 6, &F13, t, CREAM); 
     put(t, notename(S.key)); cat(t, " "); cat(t, SCALE[S.scale].n); if (tw(&F13, t) > 80) { put(t, notename(S.key)); cat(t, S.scale == 6u ? " Harm" : " Mixo"); }
-    tx(x + 9, 6, &F13, t, SAND);
-    txr(233, 6, &F13, part == PART_DRUMS ? KIT[S.kit].n : S.snd[part] < NSOUND ? SOUND[S.snd[part]].n : "No layer", CREAM);
+    if (x + 9 + tw(&F13, t) + 8 + tw(&F13, n) > right) put(t, notename(S.key));   /* a long sound name: the scale's gives way */
+    x = tx(x + 9, 6, &F13, t, SAND) + 8;
+    if (tw(&F13, n) > right - x) txfit(x, 6, right - x, &F13, n, CREAM); else txr(right, 6, &F13, n, CREAM);
+    if (batt >= 0) draw_batt(214, 5);
     cv_blit(0, 0);
 }
 
@@ -213,7 +240,10 @@ static void scene(uint32_t now)
     case PG_GLO: page_title("Key and tempo", SCALE[S.scale].n); keys_glo(); break;
     case PG_GLO2: {
         char t[40] = "CPU "; num(t, (int32_t)plat_cpu_pct()); cat(t, "%   voices "); num(t, est.voices); cat(t, "   dropouts "); num(t, (int32_t)plat_xruns());
-        page_title("Settings", "NexChord FM1 1.1"); tx(12, 60, &F13, "MIDI out: chords 1, bass 2, lead 3,", SAND); tx(12, 76, &F13, "drums 10. Notes in play the lead.", SAND); tx(12, 98, &F13, "Touch: how hard you play counts.", SAND); tx(12, 122, &F13, t, CREAM); break; }
+        page_title("Settings", "NexChord FM1 1.2"); tx(12, 54, &F13, "MIDI out: chords 1, bass 2, lead 3,", SAND); tx(12, 69, &F13, "drums 10. Notes in play the lead.", SAND); tx(12, 87, &F13, "Touch: how hard you play counts.", SAND);
+        tx(12, 123, &F13, t, CREAM);
+        if (batt >= 0) { int32_t v = (plat_battery_mv() + 5) / 10; put(t, "Battery "); num(t, v / 100); cat(t, "."); num(t, v / 10 % 10); num(t, v % 10); cat(t, batt == 4 ? " V, on USB" : batt == 0 ? " V, charge it" : " V"); tx(12, 105, &F13, t, batt == 0 ? RED : CREAM); }
+        break; }
     case PG_ARP: page_title("Hands", MODEN[S.mode]); grid_phrase(); break;
     case PG_ARP2: page_title("Hands, more", MODEN[S.mode]); grid_phrase(); break;
     case PG_BEAT: page_title("Beat", SECN[S.sec]); grid_beat(); break;
@@ -294,7 +324,7 @@ void app_frame(void)
         if (look != look_was && now - last_scene > 32u) { look_was = look; re_scene = 1; }
     }
     if ((page == PG_LFO && now - last_scene > 60u) || (page == PG_GLO2 && now - last_scene > 400u)) re_scene = 1;
-    lights(now);
+    batt_tick(now); lights(now);
     if (re_scene && now - last_scene > 24u) { re_scene = 0; last_scene = now; draw_scene(now); input(); }
     if (re_strip) { re_strip = 0; draw_strip(); }
     if (re_cards) { re_cards = 0; draw_cards(now); }

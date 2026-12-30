@@ -4,7 +4,7 @@ The [NexChord](../README.md) chord synth as firmware for the M-VAVE FM-1, and a 
 
 | | |
 | --- | --- |
-| `dist/NexChord-FM1-1.1.fwsc` | the firmware |
+| `dist/NexChord-FM1-1.2.fwsc` | the firmware (`NexChord-FM1-1.1.fwsc` is the version before) |
 | `dist/NexChord-FM1-installer.html` | the installer: one page, open it in Chrome or Edge on a computer |
 | `HANDOFF.md` | notes for whoever works on it next: state, MIDI, pitfalls |
 | `firmware/` | the source, in C, on [fm1-base](https://github.com/tidelands/fm1-base) |
@@ -41,6 +41,10 @@ White keys are numbered from the left, 1 to 16.
 
 What you are working on is kept by itself about three seconds after the band stops. MIDI out over USB: chords on channel 1, bass 2, lead 3, drums 10. Notes in play the lead.
 
+## 1.2
+
+A battery indicator at the right of the top bar, on every page: three bars, orange at one, red and empty when it is nearly flat, with "Battery low" shown once. A bolt means a computer is connected over USB. The FM-1 can't tell its firmware that it is charging, so on a plain charger the bars stay. The second GLO page shows the volts. Songs from 1.1 and 1.0 still open.
+
 ## 1.1
 
 A lighter build, and more of a chord machine. The voices take less than half the processor time they did; on the emulator's strict timing at 240 MHz, no style drops a block with six keys held. All 118 sounds, the chords, voicings, progressions and playing patterns stay. Gone: 58 of the 70 beats, 9 of the 15 drum kits and 18 of the 30 styles, mostly club and trap ones. Songs saved by 1.0 still open; their beats are kept, with the nearest kit.
@@ -60,7 +64,7 @@ A lighter build, and more of a chord machine. The voices take less than half the
 ## Building
 
 ```
-FM1_BASE=<fm1-base> JIELI_TOOLCHAIN=<toolchain> AC79_SDK=<sdk> firmware/make_release.sh 1.1
+FM1_BASE=<fm1-base> JIELI_TOOLCHAIN=<toolchain> AC79_SDK=<sdk> firmware/make_release.sh 1.2
 ```
 
 `firmware/gen/gen_data.mjs` makes the sounds, styles, phrases and progressions from the phone app's own files, and `gen/gen_font.py` the typeface. `firmware/tests/basic.txt` drives every control in fm1-base's host simulator.

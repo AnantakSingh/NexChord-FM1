@@ -7,6 +7,7 @@
 #define APP_NAME "NEXCHORD"
 #define APP_SPLASH_RGB RGB(255, 176, 102)
 #define APP_BLOCK 256u
+#define APP_BATTERY_RAW                  /* the battery's volts, for the settings page */
 #define APP_TOUCH                        /* velocity from the keys (lib/touch.h) */
 #define APP_CANVAS_PX (240u * 64u)
 
