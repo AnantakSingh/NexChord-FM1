@@ -1,0 +1,56 @@
+--- a/crates/fm1-web/src/lib.rs
++++ b/crates/fm1-web/src/lib.rs
+@@ -132,8 +132,9 @@
+     fn options(mhz: u32) -> machine::Options {
+         machine::Options {
+             mhz: mhz as u64,
+-            jit: unsafe { JIT },
+-            lcd_timed: unsafe { LCD_TIMED },
++            jit: unsafe { JIT && !STRICT },
++            strict: unsafe { STRICT },
++            lcd_timed: unsafe { LCD_TIMED || STRICT },
+             flash_part: flash_part(unsafe { FLASH_PART }),
+             cpu1_survives: unsafe { CPU1_SURVIVES },
+             sfc: false,
+@@ -162,6 +163,8 @@
+ static mut AHEAD: u32 = 0;
+ /// `fm1_lcd_timed`: the next boot's `Soc::lcd_timed`
+ static mut LCD_TIMED: bool = false;
++/// `fm1_strict`: the next boot is timed as an FM-1 is (`Options::strict`)
++static mut STRICT: bool = false;
+ /// `fm1_cpu1_survives`: a fault on core 1 stops that core alone and cpu0 goes on (`Soc::cpu1_survives`)
+ static mut CPU1_SURVIVES: bool = false;
+ /// `fm1_flash_part`: the next boot's FM-1 flash part (0 the stock Puya P25Q80, 1 the UC25HQ80)
+@@ -409,6 +412,32 @@
+     unsafe { AHEAD = frames };
+ }
+ 
++/// The next boot runs as an FM-1 does (`Options::strict`: measured instruction costs, the flash
++/// cache, misaligned accesses fault, timed LCD transfers); interpreted, so slower. (NexChord's addition.)
++#[no_mangle]
++pub extern "C" fn fm1_strict(on: u32) {
++    unsafe { STRICT = on != 0 };
++}
++
++/// Why the machine halted, as UTF-8 ended by a 0 byte ("" while it runs). (NexChord's addition.)
++#[no_mangle]
++pub extern "C" fn fm1_halt_text() -> *const u8 {
++    static mut TEXT: Vec<u8> = Vec::new();
++    #[allow(static_mut_refs)]
++    unsafe {
++        TEXT.clear();
++        if let Some(why) = machine().and_then(|m| m.halted().map(|h| h.to_string())) { TEXT.extend_from_slice(why.as_bytes()); }
++        TEXT.push(0);
++        TEXT.as_ptr()
++    }
++}
++
++/// Where a core is: its program counter; core 1: 0 until cpu0 has started it. (NexChord's addition.)
++#[no_mangle]
++pub extern "C" fn fm1_pc(core: u32) -> u32 {
++    machine().map_or(0, |m| if core == 0 { m.cpu.pc } else { m.cpu1.as_ref().map_or(0, |c| c.pc) })
++}
++
+ /// `fm1_flash_part`'s number as the part.
+ fn flash_part(n: u32) -> fm1_soc::FlashPart {
+     if n == 1 { fm1_soc::FlashPart::Uc25hq80 } else { fm1_soc::FlashPart::P25q80 }

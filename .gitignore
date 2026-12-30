@@ -1,0 +1,3 @@
+bench/fw/*.json
+!bench/fw/nexchord-fm1.json
+firmware/build/

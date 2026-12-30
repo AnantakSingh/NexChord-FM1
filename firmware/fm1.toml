@@ -1,0 +1,17 @@
+# NexChord FM1: build settings for fm1-base (tools/build.py)
+name = "NEXCHORD"
+id_prefix = "FM-1_58"          # this firmware's own package identity
+usb_manufacturer = "NexChord"
+usb_product = "NexChord FM-1"
+o2 = ["dsp/engine.c"]
+words = "words.tsv"
+ble = false                    # no Bluetooth yet: all the memory goes to sound
+tagline = "a pocket chord machine that writes songs with you"
+repo = "https://github.com/AnantakSingh/NexChord"
+install = "https://github.com/AnantakSingh/NexChord/tree/main/fm1"
+screenshot = "img/home.png"          # fm1-base looks beside app/, so relative to this folder
+licence = "MIT"
+credits = "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita (MPL-2.0)."
+author = "Anantak Singh"
+description = "The NexChord chord synth for the FM-1. Seven keys play the chords of your key, the rest are strings and drums, and one button rolls a whole new song idea."
+tags = ["synth", "sequencer"]

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FM-1 test bench</title>
+<meta name="claude:search" content="A 3D M-VAVE FM-1 synthesizer that runs real firmware files in the browser. Pick an open-source firmware or open a .fwsc file, then play its keys, buttons, knobs and screen by touch, mouse or computer keyboard. A hardware check runs the firmware at the chip's own timing before it goes on a real FM-1. A graphite synth on a mint-green desk; an emulator, simulator or virtual FM-1.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--desk:#74bcb0;--desk2:#5aa597;--ink:#0c2723;--soft:#23504a;--paper:#eef6f3;--line:#b9d6cf;--hot:#ff5a36;--hotink:#2b0a02;
+ --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--desk);color:var(--ink);font:500 16px/1.45 Saira,"Segoe UI",system-ui,sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#stage{position:fixed;inset:0;background:linear-gradient(#86cabd,var(--desk) 45%,var(--desk2))}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+#bar{position:absolute;top:calc(12px + var(--t));left:calc(16px + var(--l));right:calc(16px + var(--r));display:flex;align-items:flex-start;gap:12px;pointer-events:none}
+#bar>*{pointer-events:auto}
+#now{text-align:left;background:none;border:0;padding:0;flex:1;pointer-events:auto}
+#now b{display:block;font-weight:700;font-size:clamp(24px,5vw,36px);line-height:1.05;overflow-wrap:anywhere}
+#now span{display:block;font-size:15px;color:var(--soft)}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+.key{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--paper);font-weight:600;box-shadow:0 3px 0 #2f7468;white-space:nowrap}
+.key:active{transform:translateY(2px);box-shadow:0 1px 0 #2f7468}
+.key[aria-pressed=true],.key[aria-expanded=true]{background:var(--ink);color:var(--paper)}
+claude-header{flex:none;--claude-color:var(--ink);--claude-background:transparent}
+.hot{background:var(--hot);color:var(--hotink)}
+.hot[aria-pressed=true]{background:var(--hot);color:var(--hotink)}
+#tools{position:absolute;left:calc(16px + var(--l));right:calc(16px + var(--r));bottom:calc(14px + var(--b));display:flex;gap:8px;overflow-x:auto;padding:0 0 5px;scrollbar-width:none}
+#tools::-webkit-scrollbar{display:none}
+#tools .key{flex:none}
+#on{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-height:60px;padding:0 32px;font-size:20px}
+#on:active{transform:translate(-50%,calc(-50% + 2px))}
+#lens{position:absolute;image-rendering:pixelated;border-radius:14px;border:10px solid #0d1011;background:#0d1011;box-shadow:0 10px 0 #2f746855;pointer-events:none}
+#tip{position:absolute;transform:translate(-50%,-100%);background:var(--ink);color:var(--paper);padding:3px 10px;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap;pointer-events:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels i{position:absolute;transform:translate(-50%,-50%);font-style:normal;font-size:13px;line-height:1.1;font-weight:600;text-align:center;color:var(--ink);background:#eef6f3ee;border-radius:6px;padding:2px 5px;white-space:nowrap}
+#msg{position:absolute;pointer-events:none;left:50%;bottom:calc(78px + var(--b));transform:translateX(-50%);max-width:min(560px,calc(100% - 32px));background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;font-size:15px}
+#panel{position:absolute;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--paper);display:flex;flex-direction:column;padding-top:var(--t);padding-right:var(--r);-webkit-user-select:text;user-select:text}
+#panel header{display:flex;align-items:center;gap:8px;padding:12px 16px 8px}
+#panel h2{margin:0;flex:1;font-size:24px;line-height:1.1;font-weight:700}
+.body{overflow-y:auto;overscroll-behavior:contain;padding:0 16px calc(20px + var(--b));flex:1}
+.body h3{margin:22px 0 6px;font-size:17px;font-weight:700}
+.body p{margin:6px 0 10px;font-weight:400}
+.body a{color:#0b5c50;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row .key{background:#d8ebe6;box-shadow:0 3px 0 #a3c9c0}
+.row .hot,#list .hot{background:var(--hot);box-shadow:0 3px 0 #b53415}
+#find{width:100%;height:46px;border:2px solid var(--line);border-radius:10px;background:#fff;padding:0 14px;font-size:16px}
+#list{list-style:none;margin:10px 0 0;padding:0}
+#list li{border-top:1px solid var(--line);padding:12px 0}
+#list li.sel{background:linear-gradient(90deg,#d3ebe5,transparent)}
+#list .top{display:flex;gap:10px;align-items:center}
+#list .top div{flex:1}
+#list b{font-size:17px;font-weight:700}
+#list small,.dim{font-size:14px;color:#3d655e;font-weight:400}
+#list p{margin:4px 0 0;font-size:15px;line-height:1.4;font-weight:400}
+label.set{display:flex;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--line)}
+label.set span{flex:1}
+select{height:44px;border:2px solid var(--line);border-radius:10px;background:#fff;padding:0 10px;font-size:16px;max-width:60%}
+input[type=range]{width:55%;accent-color:var(--hot);height:44px}
+.stage{display:grid;grid-template-columns:24px 1fr auto;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-weight:400}
+.stage svg{width:20px;height:20px;align-self:center}
+.verdict{font-size:20px;font-weight:700;line-height:1.25;margin:14px 0 6px}
+progress{width:100%;height:12px;accent-color:var(--hot)}
+#map{display:grid;grid-template-columns:repeat(32,1fr);gap:2px;margin:8px 0}
+#map i{aspect-ratio:1;background:#c7ddd7;border-radius:2px}
+#map i.used{background:#6fa99e}#map i.new{background:var(--hot)}
+.fig{display:grid;grid-template-columns:1fr auto;gap:4px 12px;border-top:1px solid var(--line);padding:8px 0;font-weight:400}
+.fig b{font-weight:600;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{border-top:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top;font-weight:400}
+td:first-child{font-weight:600;width:34%}
+#drop{position:absolute;inset:14px;border:4px dashed var(--ink);border-radius:20px;display:grid;place-items:center;font-size:26px;font-weight:700;background:#74bcb0cc;pointer-events:none}
+@media(min-width:900px){#stage.open #tools,#stage.open #bar{right:calc(436px + var(--r))}#stage.open #msg{left:calc(50% - 210px)}}
+@media(max-width:899px){#panel{top:auto;height:min(76%,720px);width:100%;left:0;border-radius:20px 20px 0 0;padding-top:6px}}
+@media(prefers-reduced-motion:reduce){.key:active{transform:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<h1>FM-1 test bench</h1>
+<div id="stage">
+  <canvas id="c" tabindex="0" aria-label="The FM-1's front panel in 3D: keys, buttons, knobs and screen"></canvas>
+  <div id="labels" hidden></div>
+  <canvas id="lens" width="240" height="240" hidden aria-hidden="true"></canvas>
+  <div id="bar">
+    <button id="now" type="button" aria-label="Choose a firmware"><b id="fname">FM-1 test bench</b><span id="fby">Loading the emulator</span></button>
+    <claude-header></claude-header>
+  </div>
+  <button id="on" class="key hot" type="button" disabled>Loading</button>
+  <div id="tip" hidden></div>
+  <div id="msg" role="status" hidden></div>
+  <div id="tools">
+    <button class="key" type="button" data-panel="fw">Firmware</button>
+    <button class="key" type="button" id="sideways" aria-pressed="false">Sideways</button>
+    <button class="key" type="button" data-view="whole">Whole</button>
+    <button class="key" type="button" data-view="screen">Screen</button>
+    <button class="key" type="button" data-view="keys">Keys</button>
+    <button class="key" type="button" id="labelsbtn" aria-pressed="false">Labels</button>
+    <button class="key" type="button" data-panel="check">Hardware check</button>
+    <button class="key" type="button" data-panel="chip">Chip</button>
+    <button class="key" type="button" data-panel="help">Help</button>
+  </div>
+  <section id="panel" hidden aria-labelledby="ptitle">
+    <header><h2 id="ptitle"></h2><button class="key" type="button" id="close" style="background:#d8ebe6;box-shadow:0 3px 0 #a3c9c0">Close</button></header>
+    <div class="body" data-p="fw">
+      <input id="find" type="search" placeholder="Search 654 open firmwares" aria-label="Search firmwares" autocomplete="off">
+      <div class="row"><button class="key" type="button" id="open">Open a .fwsc file</button><input id="file" type="file" hidden></div>
+      <ul id="list"></ul>
+      <button class="key" type="button" id="more" style="margin:12px 0;background:#d8ebe6">Show more</button>
+    </div>
+    <div class="body" data-p="check">
+      <p>Runs the firmware at the chip's measured speed, silently, while every key, button and knob is worked. It finds crashes, illegal memory access and sound that comes too late.</p>
+      <div class="row"><button class="key hot" type="button" id="checkgo">Check this firmware</button></div>
+      <progress id="checkbar" max="1" value="0" hidden></progress>
+      <div id="checkout" aria-live="polite"></div>
+      <h3>What it can't tell you</h3>
+      <p>This is still an emulator, and its timing is close to a real FM-1 but not identical. It doesn't cover USB, the battery or Bluetooth, and it can't test the update itself. Before you flash any firmware, read its own install and recovery page.</p>
+    </div>
+    <div class="body" data-p="chip">
+      <div id="figs"></div>
+      <h3>Flash memory, 1 MB</h3>
+      <div id="map" role="img" aria-label="Map of the 256 flash sectors"></div>
+      <p class="dim">Each square is 4 KB. Dark squares came with the firmware. Orange ones were written since, by your saves.</p>
+      <h3>Settings</h3>
+      <label class="set"><span>Processor speed</span><select id="mhz"></select></label>
+      <label class="set"><span>Flash chip</span><select id="flash"><option value="old">Puya P25Q80 (older units)</option><option value="new">UC25HQ80 (since autumn 2026)</option></select></label>
+      <label class="set"><span>Sound buffer</span><select id="latency"><option value="interactive">Short, plays fastest</option><option value="playback">Long, fewer dropouts</option></select></label>
+      <label class="set"><span>Volume</span><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <h3>Your saves</h3>
+      <p>What a firmware saves to flash is kept in this browser and comes back next time.</p>
+      <div class="row"><button class="key" type="button" id="reboot">Switch off and on</button><button class="key" type="button" id="backup" hidden>Back up the flash</button><button class="key" type="button" id="restore">Restore a backup</button><button class="key" type="button" id="wipe">Factory flash</button><input id="rfile" type="file" hidden></div>
+    </div>
+    <div class="body" data-p="help">
+      <div id="guide" hidden><h3 id="gtitle"></h3><table><tbody id="grows"></tbody></table></div>
+      <h3>This page</h3>
+      <table><tbody id="keys"></tbody></table>
+      <h3>Credits</h3>
+      <p>The emulator inside is <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> by Joakim Eriksson (MIT licence), and so is the 3D model. The drawing uses <a href="https://threejs.org">three.js</a> (MIT). The firmware list and packages come from the <a href="https://thefirmwarehub.com">FM-1 Firmware Hub</a>.</p>
+      <p>Every firmware belongs to its author and keeps its own licence. The packages here are unmodified, and each entry links to its source code. This page is not made by M-VAVE.</p>
+    </div>
+  </section>
+  <div id="drop" hidden>Drop the firmware to run it</div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

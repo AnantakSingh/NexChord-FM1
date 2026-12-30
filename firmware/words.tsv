@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# NexChord FM1's words for a screen reader (fm1-reader): the text on the screen <TAB> what to say.
+# url: https://github.com/AnantakSingh/NexChord/tree/main/fm1/firmware/words/
+NEXCHORD	next chord
+BPM	beats per minute
