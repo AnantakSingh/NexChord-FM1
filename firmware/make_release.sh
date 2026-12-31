@@ -18,7 +18,7 @@ n = 0
 for f in sorted((out / 'firmware').glob('*.fwsc')):                # the page carries its packages, so it works as a file
     s, k = re.subn(r'"\.\./firmware/' + re.escape(f.name) + '"', '"data:application/octet-stream;base64,' + base64.b64encode(f.read_bytes()).decode() + '"', s); n += k
 assert n == 2, n
-s = s.replace('<a href="../" data-t="manual">', '<a href="https://github.com/AnantakSingh/NexChord" data-t="manual">')
+s = s.replace('<a href="../" data-t="manual">', '<a href="https://github.com/AnantakSingh/NexChord-FM1" data-t="manual">')
 was = 'Installing can lose what NEXCHORD has saved.'; assert was in s
 s = s.replace(was, 'Coming from Clipper or any other firmware: save a backup with its own editor first. NexChord replaces it and can overwrite what it kept.')
 Path(dst).write_text(s); print('installer', dst, len(s))

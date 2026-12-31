@@ -1,7 +1,9 @@
 // Writes data.h from the phone app's own modules, so both NexChords share one set of sounds, styles, beats and chords.
 //   node gen/gen_data.mjs
 import { writeFileSync } from 'node:fs';
-const A = new URL('../../../app/js/', import.meta.url).href;
+import { pathToFileURL } from 'node:url';
+const APP = process.env.NEXCHORD_APP ? pathToFileURL(process.env.NEXCHORD_APP + '/') : new URL('../../../NexChord/app/', import.meta.url);   // the phone app's `app` folder
+const A = new URL('js/', APP).href;
 const M = await import(A + 'music.js'), G = await import(A + 'gen.js'), P = await import(A + 'patterns.js'), S = await import(A + 'presets.js');
 const D = await import(A + 'drums.js'), T = await import(A + 'trims.js'), E = await import(A + 'engine.js');
 // This is a chord instrument first: all the sounds, chords and playing patterns, but only the drums and styles that carry them.
@@ -99,7 +101,7 @@ const RHY = eval('[' + /const RHY = \[(.*?)\];/s.exec(src)[1] + ']'), W1 = /cons
 out.push(`#define NRHY ${RHY.length}`, `static const char *const RHY[NRHY] = {${RHY.map(str).join(', ')}};`, `#define NW1 ${W1.length}`, `static const char *const W1[NW1] = {${W1.map(str).join(', ')}};`, `#define NW2 ${W2.length}`, `static const char *const W2[NW2] = {${W2.map(str).join(', ')}};`);
 
 // Colour schemes, from the app's style sheet: sky top, sky middle, horizon, sun, sun highlight
-const css = await (await import('node:fs/promises')).readFile(new URL('../../../app/css/' + (await (await import('node:fs/promises')).readdir(new URL('../../../app/css/', import.meta.url)))[0], import.meta.url), 'utf8');
+const css = await (await import('node:fs/promises')).readFile(new URL('css/' + (await (await import('node:fs/promises')).readdir(new URL('css/', APP)))[0], APP), 'utf8');
 out.push(`#define NSKIN ${SK.length}`, 'static const uint8_t SKIN[NSKIN][5][3] = {');
 for (const s of SK) { const line = css.split('\n').find((l) => l.includes(`[data-skin=${s}]{`)); out.push('  {' + ['s1', 's2', 's3', 'sun', 'sun2'].map((k) => { const h = new RegExp(`--${k}:#([0-9a-f]{6})`).exec(line)[1]; return '{' + [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',') + '}'; }).join(', ') + '},'); }
 out.push('};');
