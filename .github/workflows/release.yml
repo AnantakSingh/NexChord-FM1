@@ -1,0 +1,17 @@
+# GitHub builds and signs the firmware with The Firmware Hub's shared workflow. A v* tag also publishes the release;
+# started by hand (Actions, Run workflow), it only builds, and the files are the run's artifact.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      build: bash firmware/ci_build.sh
+      packages: release/*

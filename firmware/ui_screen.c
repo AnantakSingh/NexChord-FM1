@@ -240,7 +240,7 @@ static void scene(uint32_t now)
     case PG_GLO: page_title("Key and tempo", SCALE[S.scale].n); keys_glo(); break;
     case PG_GLO2: {
         char t[40] = "CPU "; num(t, (int32_t)plat_cpu_pct()); cat(t, "%   voices "); num(t, est.voices); cat(t, "   dropouts "); num(t, (int32_t)plat_xruns());
-        page_title("Settings", "NexChord FM1 1.2"); tx(12, 54, &F13, "MIDI out: chords 1, bass 2, lead 3,", SAND); tx(12, 69, &F13, "drums 10. Notes in play the lead.", SAND); tx(12, 87, &F13, "Touch: how hard you play counts.", SAND);
+        page_title("Settings", "NexChord FM1 1.2.1"); tx(12, 54, &F13, "MIDI out: chords 1, bass 2, lead 3,", SAND); tx(12, 69, &F13, "drums 10. Notes in play the lead.", SAND); tx(12, 87, &F13, "Touch: how hard you play counts.", SAND);
         tx(12, 123, &F13, t, CREAM);
         if (batt >= 0) { int32_t v = (plat_battery_mv() + 5) / 10; put(t, "Battery "); num(t, v / 100); cat(t, "."); num(t, v / 10 % 10); num(t, v % 10); cat(t, batt == 4 ? " V, on USB" : batt == 0 ? " V, charge it" : " V"); tx(12, 105, &F13, t, batt == 0 ? RED : CREAM); }
         break; }

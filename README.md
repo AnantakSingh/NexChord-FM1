@@ -42,6 +42,10 @@ White keys are numbered from the left, 1 to 16.
 
 What you are working on is kept by itself about three seconds after the band stops. MIDI out over USB: chords on channel 1, bass 2, lead 3, drums 10. Notes in play the lead.
 
+## 1.2.1
+
+A new identity number, FM-1_35010201, because 1.2's was inside the range of another firmware on The Firmware Hub. Nothing else changes, and songs stay.
+
 ## 1.2
 
 A battery indicator at the right of the top bar, on every page: three bars, orange at one, red and empty when it is nearly flat, with "Battery low" shown once. A bolt means a computer is connected over USB. The FM-1 can't tell its firmware that it is charging, so on a plain charger the bars stay. The second GLO page shows the volts. Songs from 1.1 and 1.0 still open.

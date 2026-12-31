@@ -1,6 +1,6 @@
 # NexChord FM1: build settings for fm1-base (tools/build.py)
 name = "NEXCHORD"
-id_prefix = "FM-1_58"          # this firmware's own package identity
+id_prefix = "FM-1_35"          # this firmware's own package identity: 3501 to 3509 are free on The Firmware Hub (58 met GIO-1's 580)
 usb_manufacturer = "NexChord"
 usb_product = "NexChord FM-1"
 o2 = ["dsp/engine.c"]
