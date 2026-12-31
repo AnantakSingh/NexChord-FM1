@@ -52,7 +52,7 @@ A lighter build, and more of a chord machine. The voices take less than half the
 
 ## Installing on a real FM-1
 
-**It has only run in the emulator and in simulators, not yet on a real FM-1.** Try it in the test bench first. No firmware install is free of risk.
+**It runs on a real FM-1.** You can still try it in the test bench first. No firmware install is free of risk.
 
 1. **Back up.** NexChord keeps its songs in the same flash memory other firmwares use, so it can overwrite theirs. From Clipper, connect to its [editor](https://isod89.github.io/clipper-fm1/webapp/editor/) and save a backup file to your computer.
 2. Connect the FM-1 by USB, open `dist/NexChord-FM1-installer.html` in Chrome or Edge, allow MIDI and press Install. Don't unplug it while it writes. The installer is fm1-base's own: it checks the file, and the FM-1 checks it again.
