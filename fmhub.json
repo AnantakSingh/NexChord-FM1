@@ -2,5 +2,6 @@
   "what": "A pocket chord machine. Seven keys play the chords of your key, the rest are strings and drums, and one button rolls a whole new song idea. 118 synthesised sounds, 6 drum kits, effects, a step sequencer and 16 song slots.",
   "author": "The Slide Studio",
   "kinds": ["chords"],
-  "image": "firmware/img/home.png"
+  "image": "firmware/img/home.png",
+  "verify": "hub-373d94fc"
 }
