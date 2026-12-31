@@ -4,7 +4,7 @@ The NexChord chord synth as firmware for the M-VAVE FM-1, and a 3D FM-1 in the b
 
 | | |
 | --- | --- |
-| `dist/NexChord-FM1-1.2.fwsc` | the firmware (`NexChord-FM1-1.1.fwsc` is the version before) |
+| `dist/NexChord-FM1-1.2.1.fwsc` | the firmware (`1.2` and `1.1`, beside it, are the versions before) |
 | `dist/NexChord-FM1-installer.html` | the installer: one page, open it in Chrome or Edge on a computer |
 | `NOTES.md` | for developers: MIDI, where things are, pitfalls |
 | `firmware/` | the source, in C, on [fm1-base](https://github.com/tidelands/fm1-base) |
@@ -69,8 +69,10 @@ A lighter build, and more of a chord machine. The voices take less than half the
 ## Building
 
 ```
-FM1_BASE=<fm1-base> JIELI_TOOLCHAIN=<toolchain> AC79_SDK=<sdk> firmware/make_release.sh 1.2
+FM1_BASE=<fm1-base> JIELI_TOOLCHAIN=<toolchain> AC79_SDK=<sdk> firmware/make_release.sh 1.2.1
 ```
+
+Releases are built and signed on GitHub: push a `v` tag that matches the version on the Settings page (`firmware/ui_screen.c`), and `.github/workflows/release.yml` does the rest.
 
 `firmware/gen/gen_data.mjs` makes the sounds, styles, phrases and progressions from the phone app's own files, and `gen/gen_font.py` the typeface. What they write is in this repository, so building the firmware doesn't need them. To run them, set `NEXCHORD_APP` to the phone app's `app` folder. `firmware/tests/basic.txt` drives every control in fm1-base's host simulator.
 
